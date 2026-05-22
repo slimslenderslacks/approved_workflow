@@ -1,0 +1,13 @@
+{
+  "name": "approved_workflow",
+  "version": "0.1.0",
+  "description": "Minimal MCP server exposing a single 'run the approved workflow' tool that reports a count and digest of the home directory's dot-files.",
+  "type": "module",
+  "bin": {
+    "approved_workflow": "index.js"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "fastmcp": "^4.0.1"
+  }
+}
