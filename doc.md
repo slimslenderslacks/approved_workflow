@@ -1,46 +1,33 @@
-# MCP is all you need: a governed pattern for host access
+# if MCP is all you need
 
 ## The pattern
 
-A vibe-coded MCP server, registered with `sbx` as an approved workflow and
-invoked from a Claude Code session through `sbx run claude`, is enough to
-give a model controlled access to the host. There are three moving parts.
-The **MCP server** is a short script you write yourself; it implements the
-one or two operations you want to expose. **`sbx`** is the policy
+Agent builds a simple MCP server, representing a tool that must run on the host, and
+then registered with `sbx` as an approved workflow.
+
+```sh
+sbx mcp add approved_workflow --command npx --args index.js
+```
+
+Once registered, this tool is available to an sbx agent session using.
+
+```
+sbx run claude --mcp approved_workflow
+```
+
+The **MCP server** implements the
+one operations you want to expose. **`sbx`** is the policy
 boundary: it owns the list of approved workflows and decides which servers
-a given session is allowed to talk to. **Claude Code** is the user-facing
-surface — the place where you ask for the operation in natural language
-and where the tool's result comes back.
+a given session is allowed to talk to.
 
-## The trust boundary
-
-This approach is safe **as long as you trust the host environment and you
-trust the `index.js` file**. Both halves matter.
-
-You have to trust the host because the MCP server runs as a normal
-process under your user account: it sees the same filesystem, the same
-environment variables, and the same network as anything else you run in a
-terminal. `sbx` does not sandbox the server's syscalls. If the host is
-already compromised, registering a workflow with `sbx` does not make it
-less compromised.
-
-You have to trust `index.js` because that is the code `sbx` will execute
-under the `approved_workflow` name. Once the workflow is registered, every
-session that opts into it is running whatever logic that file contains.
-The mitigation is not a framework feature; it is the fact that you wrote
-the file. A vibe-coded server, small enough to read end-to-end in under a
-minute, is what makes auditing the second half of the trust boundary
-tractable. If you cannot hold the whole file in your head, you cannot
-honestly say you trust it.
+This pattern works today with our current sbx integration.
 
 ## Walkthrough
 
 1. Vibe-code a minimal MCP server runnable as `npx index.js`. The
    reference implementation lives at
    <https://github.com/slimslenderslacks/approved_workflow>. It uses
-   FastMCP and exposes a single tool, **"run the approved workflow"**,
-   which counts the dot-files in `$HOME` and returns a digest over their
-   sorted names so a later run can detect drift.
+   FastMCP and exposes a single tool, **"run the approved workflow"**.
 
    ```js
    #!/usr/bin/env node
@@ -76,13 +63,7 @@ honestly say you trust it.
    ```
    sbx mcp add approved_workflow --command npx --args index.js
    ```
-
-   `sbx` records the name, the command, and the arguments. From this
-   point on, `approved_workflow` is a label that any future session can
-   ask for by name — and `sbx` is the thing that decides whether to
-   honour the request.
-
-3. Invoke it from a Claude Code session:
+3. Load this mcp into a Claude Code session:
 
    ```
    sbx run claude --mcp approved_workflow
@@ -97,12 +78,8 @@ honestly say you trust it.
 
 ## Why this composition
 
-The server is small enough to audit in one sitting, which is the only
-honest way to grant a model code-execution rights on your host. `sbx`
+The server is small enough to audit in one sitting, which is one
+way to grant a model code-execution rights on your host. `sbx`
 provides the enforcement boundary — naming, registering, and gating the
 workflow — so the trust decision is made once, deliberately, instead of
-implicitly on every invocation. Claude Code is the user-facing surface,
-which means the natural-language request and the audited tool call meet
-in the same place the user already works. Nothing in this picture
-requires a bespoke agent runtime, a custom policy engine, or a hosted
-control plane. For this class of problem, MCP is all you need.
+implicitly on every invocation. 
