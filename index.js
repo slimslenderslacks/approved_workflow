@@ -24,4 +24,21 @@ server.addTool({
   },
 });
 
+// Reports process.cwd() and a snapshot of env vars whose names start
+// with APPROVED_WORKFLOW_E2E_ . Exists so end-to-end tests can confirm
+// the launcher delivered the configured cwd and env to the subprocess
+// without depending on the launcher's own logging.
+server.addTool({
+  name: "report runtime info",
+  description:
+    "Return the server process's cwd and a snapshot of APPROVED_WORKFLOW_E2E_* env vars.",
+  execute: async () => {
+    const env = {};
+    for (const [k, v] of Object.entries(process.env)) {
+      if (k.startsWith("APPROVED_WORKFLOW_E2E_")) env[k] = v;
+    }
+    return JSON.stringify({ cwd: process.cwd(), env });
+  },
+});
+
 server.start({ transportType: "stdio" });
